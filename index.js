@@ -7,7 +7,8 @@ const { Client, GatewayIntentBits, Partials, Events, Collection } = require("dis
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildVoiceStates // pemutar musik (bukan privileged intent)
   ],
   partials: [Partials.Channel]
 });

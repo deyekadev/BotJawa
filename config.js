@@ -39,6 +39,21 @@ module.exports = {
   },
 
   // ===========================
+  // MUSIK (panel dikirim dengan: /musik)
+  // ===========================
+  music: {
+    // Folder berisi file audio milikmu (di dalam folder bot). Maksimal 25 file muncul di menu.
+    folder: "music",
+    extensions: [".mp3", ".wav", ".ogg", ".m4a", ".flac", ".opus"],
+    // Bot keluar dari voice kalau tidak ada lagu selama sekian detik
+    // Gambar banner di bagian atas panel (alamat https gambar). Kosongkan ("") kalau tidak mau.
+    bannerUrl: "",
+    idleLeaveSeconds: 120,
+    // Bot keluar kalau semua orang sudah meninggalkan voice channel
+    emptyLeaveSeconds: 60,
+  },
+
+  // ===========================
   // AUTOMOD (dipasang oleh: node scripts/setup-automod.js)
   // ===========================
   automod: {
