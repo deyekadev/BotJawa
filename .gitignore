@@ -6,3 +6,4 @@ music-bots.json
 # Lagu: besar dan berhak cipta, jangan diunggah ke GitHub
 music/*
 !music/README.txt
+music-zip/
