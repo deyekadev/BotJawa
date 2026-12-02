@@ -84,7 +84,8 @@ function describeState(st, detail) {
 // Tampilan panel dari semua pemutar aktif di server (array kosong = tidak ada yang diputar).
 // avatarURL = foto bot untuk gambar kecil di pojok kanan atas.
 function buildPanel(states, avatarURL, page = 0) {
-  states = (states || []).filter(Boolean);
+  // Hanya bot yang sedang memutar lagu yang ditampilkan; bot yang menganggur langsung hilang dari panel
+  states = (states || []).filter((st) => st && st.current);
   const all = listAllTracks();
   const pages = Math.max(1, Math.ceil(all.length / MAX_TRACKS));
   page = Math.min(Math.max(0, page), pages - 1);
