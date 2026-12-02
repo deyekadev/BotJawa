@@ -14,6 +14,7 @@ const {
   togglePause,
   skip,
   toggleLoop,
+  toggleAutoplay,
   shuffle,
   destroy,
 } = require("../utils/music-player");
@@ -21,7 +22,7 @@ const { searchTracks, idOf, trackTitle } = require("../utils/music-library");
 const { requestTrack, moveBot, EPHEMERAL } = require("../utils/music-actions");
 
 const AUTOCOMPLETE_COMMANDS = ["putar", "hapus-lagu"];
-const CONTROLS = [IDS.pause, IDS.skip, IDS.loop, IDS.shuffle, IDS.stop];
+const CONTROLS = [IDS.pause, IDS.skip, IDS.loop, IDS.shuffle, IDS.autoplay, IDS.stop];
 const avatarOf = (interaction) => interaction.client.user.displayAvatarURL();
 
 // Menangani semua interaksi panel musik: menu, tombol, pencarian, dan autocomplete /putar.
@@ -169,5 +170,6 @@ async function control(interaction) {
   else if (interaction.customId === IDS.skip) skip(st);
   else if (interaction.customId === IDS.loop) toggleLoop(st);
   else if (interaction.customId === IDS.shuffle) shuffle(st);
+  else if (interaction.customId === IDS.autoplay) toggleAutoplay(st);
   else destroy(st);
 }

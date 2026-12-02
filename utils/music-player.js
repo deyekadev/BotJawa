@@ -8,7 +8,7 @@ const {
   joinVoiceChannel,
 } = require("@discordjs/voice");
 const config = require("../config");
-const { trackPath } = require("./music-library");
+const { trackPath, listAllTracks } = require("./music-library");
 const { buildPanel, pageOf } = require("./music-panel");
 const { getWorkers } = require("./music-workers");
 
@@ -67,6 +67,24 @@ function destroy(st) {
   refreshPanel(st.guildId);
 }
 
+// Catat lagu yang baru diputar supaya autoplay tidak cepat mengulangnya.
+function remember(st, name) {
+  st.recent.push(name);
+  if (st.recent.length > 20) st.recent.shift();
+}
+
+// Pilih lagu acak untuk autoplay, hindari lagu yang baru diputar kalau masih ada pilihan lain.
+function pickAutoplay(st) {
+  const all = listAllTracks();
+  if (!all.length) return null;
+  const keep = Math.min(st.recent.length, Math.floor(all.length / 2));
+  const avoid = new Set(st.recent.slice(st.recent.length - keep));
+  const pool = all.filter((name) => !avoid.has(name));
+  const name = (pool.length ? pool : all)[Math.floor(Math.random() * (pool.length || all.length))];
+  remember(st, name);
+  return name;
+}
+
 function playNext(st) {
   if (states.get(st.key) !== st) return;
   clearIdle(st);
@@ -88,7 +106,17 @@ function playNext(st) {
     const file = trackPath(item.name);
     if (!file) continue; // file sudah dihapus: lewati
     st.current = { ...item, startedAt: Date.now() };
+    remember(st, item.name);
     st.player.play(createAudioResource(file));
+    refreshPanel(st.guildId);
+    return;
+  }
+
+  // Autoplay: antrean habis, putar lagu acak yang belum lama diputar
+  const auto = st.autoplay && pickAutoplay(st);
+  if (auto) {
+    st.current = { name: auto, by: null, startedAt: Date.now() };
+    st.player.play(createAudioResource(trackPath(auto)));
     refreshPanel(st.guildId);
     return;
   }
@@ -129,6 +157,8 @@ async function connect(voiceChannel, worker) {
     queue: [],
     current: null,
     loop: false,
+    autoplay: false,
+    recent: [],
     skipped: false,
     idleTimer: null,
     emptyTimer: null,
@@ -202,6 +232,13 @@ function toggleLoop(st) {
   refreshPanel(st.guildId);
 }
 
+// Nyalakan/matikan autoplay. Kalau bot sedang diam, langsung mulai memutar.
+function toggleAutoplay(st) {
+  st.autoplay = !st.autoplay;
+  if (st.autoplay && !st.current) playNext(st);
+  else refreshPanel(st.guildId);
+}
+
 // Acak urutan antrean (algoritma Fisher-Yates).
 function shuffle(st) {
   for (let i = st.queue.length - 1; i > 0; i--) {
@@ -253,6 +290,7 @@ module.exports = {
   togglePause,
   skip,
   toggleLoop,
+  toggleAutoplay,
   shuffle,
   destroy,
   handleBotVoiceUpdate,

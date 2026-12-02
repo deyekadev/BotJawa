@@ -23,6 +23,7 @@ const IDS = {
   skip: "music:skip",
   loop: "music:loop",
   shuffle: "music:shuffle",
+  autoplay: "music:autoplay",
   stop: "music:stop",
   search: "music:search",
   move: "music:move",
@@ -62,7 +63,9 @@ function describeState(st, detail) {
     lines.push(
       `${paused ? "⏸️" : "▶️"} **${short(trackTitle(st.current.name), 70)}**`,
       paused ? "`▁▁▁▁▁▁▁▁▁▁▁▁▁▁`" : `\`${BARS}\``,
-      `👤 <@${st.current.by}>  •  🕒 <t:${Math.floor(st.current.startedAt / 1000)}:R>` + (st.loop ? "  •  🔁 Ulang aktif" : "")
+      `${st.current.by ? `👤 <@${st.current.by}>` : "📻 Autoplay"}  •  🕒 <t:${Math.floor(st.current.startedAt / 1000)}:R>` +
+        (st.loop ? "  •  🔁 Ulang aktif" : "") +
+        (st.autoplay ? "  •  📻 Autoplay aktif" : "")
     );
   } else {
     lines.push("⏳ Menunggu lagu berikutnya");
@@ -76,7 +79,7 @@ function describeState(st, detail) {
     const more = st.queue.length > detail ? `\n*…dan ${st.queue.length - detail} lagu lagi*` : "";
     lines.push(`📜 **Antrean (${st.queue.length})**\n${list}${more}`);
   } else if (st.current) {
-    lines.push("📜 Antrean kosong");
+    lines.push(st.autoplay ? "📜 Antrean kosong • lagu berikutnya dipilih otomatis" : "📜 Antrean kosong");
   }
   return lines.join("\n");
 }
@@ -144,13 +147,18 @@ function buildPanel(states, avatarURL, page = 0) {
 
   // Tombol kontrol: berlaku untuk bot yang ada di voice channel pemakai
   const on = anyActive;
+  const button = (id, label, emoji, style) =>
+    new ButtonBuilder().setCustomId(id).setLabel(label).setEmoji(emoji).setStyle(style).setDisabled(!on);
   container.addActionRowComponents(
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(IDS.pause).setLabel("Jeda/Lanjut").setEmoji("⏯️").setStyle(ButtonStyle.Secondary).setDisabled(!on),
-      new ButtonBuilder().setCustomId(IDS.skip).setLabel("Lewati").setEmoji("⏭️").setStyle(ButtonStyle.Primary).setDisabled(!on),
-      new ButtonBuilder().setCustomId(IDS.loop).setLabel("Ulang").setEmoji("🔁").setStyle(ButtonStyle.Secondary).setDisabled(!on),
-      new ButtonBuilder().setCustomId(IDS.shuffle).setLabel("Acak").setEmoji("🔀").setStyle(ButtonStyle.Secondary).setDisabled(!on),
-      new ButtonBuilder().setCustomId(IDS.stop).setLabel("Berhenti").setEmoji("⏹️").setStyle(ButtonStyle.Danger).setDisabled(!on)
+      button(IDS.pause, "Jeda/Lanjut", "⏯️", ButtonStyle.Secondary),
+      button(IDS.skip, "Lewati", "⏭️", ButtonStyle.Primary),
+      button(IDS.stop, "Berhenti", "⏹️", ButtonStyle.Danger)
+    ),
+    new ActionRowBuilder().addComponents(
+      button(IDS.loop, "Ulang", "🔁", ButtonStyle.Secondary),
+      button(IDS.shuffle, "Acak", "🔀", ButtonStyle.Secondary),
+      button(IDS.autoplay, "Autoplay", "📻", ButtonStyle.Success)
     )
   );
 
