@@ -10,10 +10,10 @@ const config = require("../config");
 const MB = 1024 * 1024;
 
 // Bungkus file audio di folder `src` jadi beberapa ZIP (maks `limitMB` per ZIP) di folder `out`.
-function zipFolder(src, out, limitMB = 90) {
+// `only` (opsional) = daftar nama file yang mau dibungkus; kalau kosong, semua file di folder.
+function zipFolder(src, out, limitMB = 90, only = null) {
   const limit = limitMB * MB;
-  const files = fs
-    .readdirSync(src)
+  const files = (only || fs.readdirSync(src))
     .filter((f) => config.music.extensions.includes(path.extname(f).toLowerCase()))
     .map((f) => ({ name: f, size: fs.statSync(path.join(src, f)).size }))
     .sort((a, b) => a.name.localeCompare(b.name));

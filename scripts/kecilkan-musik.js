@@ -1,5 +1,6 @@
-// Kecilkan ukuran semua lagu di folder `music` (ubah ke MP3 128 kbps), lalu buat ZIP-nya.
-// Jalankan: node scripts/kecilkan-musik.js
+// Kecilkan ukuran lagu di folder `music` (ubah ke MP3 128 kbps), lalu buat ZIP-nya untuk /unggah.
+// Jalankan: node scripts/kecilkan-musik.js          -> hanya lagu BARU (yang belum ada di music-kecil)
+//      atau: node scripts/kecilkan-musik.js --semua  -> proses ulang semua lagu
 // Hasil: lagu kecil di folder `music-kecil`, ZIP di folder `music-zip`. Folder `music` asli tidak diubah.
 // Lagu yang bitrate-nya sudah rendah (<= 160 kbps) hanya disalin, namanya tetap.
 const fs = require("fs");
@@ -22,9 +23,22 @@ function bitrateOf(file) {
   return match ? Number(match[1]) : null;
 }
 
-const files = fs.readdirSync(src).filter((f) => config.music.extensions.includes(path.extname(f).toLowerCase()));
-fs.rmSync(out, { recursive: true, force: true });
+const all = process.argv.includes("--semua");
+if (all) fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
+
+// Lagu yang sudah punya versi kecil (nama sama, atau nama sama berakhiran .mp3) dilewati
+const done = new Set(fs.readdirSync(out).map((f) => path.parse(f).name));
+const files = fs
+  .readdirSync(src)
+  .filter((f) => config.music.extensions.includes(path.extname(f).toLowerCase()))
+  .filter((f) => all || !done.has(path.parse(f).name));
+
+if (!files.length) {
+  console.log("Tidak ada lagu baru. Taruh lagu baru di folder `music`, lalu jalankan lagi.");
+  process.exit(0);
+}
+const made = [];
 
 let before = 0;
 let after = 0;
@@ -51,9 +65,10 @@ files.forEach((name, i) => {
       console.log(`${tag} dikecilkan (${rate || "?"} → ${BITRATE} kbps): ${name}`);
     }
   }
+  made.push(path.basename(target));
   before += size;
   after += fs.statSync(target).size;
 });
 
 console.log(`\nUkuran total: ${(before / MB).toFixed(0)} MB → ${(after / MB).toFixed(0)} MB\n`);
-zipFolder(out, path.join(root, "music-zip"));
+zipFolder(out, path.join(root, "music-zip"), 90, made);
