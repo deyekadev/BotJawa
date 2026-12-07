@@ -10,7 +10,7 @@ const client = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.GuildVoiceStates // pemutar musik (bukan privileged intent)
   ],
-  partials: [Partials.Channel]
+  partials: [Partials.Channel, Partials.Message] // Message: supaya edit pesan lama tetap terdeteksi
 });
 
 

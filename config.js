@@ -73,4 +73,12 @@ module.exports = {
       "ridi", "yobux.id", "yobux.com", "obux",
     ],
   },
+
+  // ===========================
+  // PERINGATAN (/peringatan)
+  // ===========================
+  warnings: {
+    // ID channel tempat /peringatan boleh dipakai. Kosongkan ("") supaya bisa di semua channel.
+    channelId: "1463871740751904922",
+  },
 };
