@@ -10,7 +10,7 @@ const { wasProcessed, markProcessed } = require("./warnings-processed");
 //   @Bot hapus BudiGamer          -> hapus peringatan terakhir
 //   @Bot impor                    -> catat banyak sekaligus (satu username per baris, atau lampiran .txt)
 // Pesan yang me-mention bot tetap bisa dibaca walau Message Content dimatikan.
-const PREFIX = /^[:.!/#-]*(?:peringatan|peringatkan|warn|warning|ingat)[:.!]*$|^[:.!/#-]+$/i;
+const PREFIX = /^[:;.,!/#-]*(?:peringatan|peringatkan|warn|warning|ingat)[:;.,!]*$|^[:;.,!/#-]+$/i;
 
 async function handleWarningMessage(message) {
   const channelId = config.warnings?.channelId;
