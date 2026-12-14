@@ -13,6 +13,10 @@ module.exports = {
     // Pembersih New Mem: role New Mem dilepas kalau member sudah punya Sobat Cidro
     newMember: "1544406468835414028",
     sobatCidro: "1463882981050548284",
+    // Pindahan sekali: member New Mem yang masuk server SEBELUM waktu ini otomatis diberi Sobat Cidro
+    // (dan New Mem dilepas) saat mereka chat atau masuk voice. Member yang masuk sesudahnya tetap New Mem.
+    // Kosongkan ("") untuk mematikan pindahan; pembersihan role dobel tetap jalan.
+    newMemberMigrateBefore: "2026-12-14T21:20:00+07:00",
 
     // Role yang diberikan oleh .raja / .sultan / .donatur
     grants: {
@@ -90,5 +94,23 @@ module.exports = {
     roleId: "1523059666945445888",
     // Seberapa sering bot memeriksa member blacklist yang masuk lagi (detik)
     checkSeconds: 60,
+  },
+
+  // ===========================
+  // VERIFIKASI (/panel-verif)
+  // ===========================
+  verify: {
+    title: "✅ Verifikasi Member",
+    description:
+      "Selamat datang di **Cidro Janji (Jawa Party)**! 👋\n\n" +
+      "Sebelum bisa melihat semua channel, baca dan setujui aturan berikut:\n" +
+      "• Hormati sesama member, no toxic & no drama\n" +
+      "• Dilarang promosi, jual-beli, atau sebar link tanpa izin admin\n" +
+      "• Dilarang scam / penipuan dalam bentuk apa pun\n" +
+      "• Ikuti arahan admin\n\n" +
+      "Kalau sudah paham dan setuju, tekan tombol **Verifikasi** di bawah.",
+    buttonLabel: "Verifikasi",
+    // Gambar banner di atas panel (opsional, isi link gambar)
+    bannerUrl: "",
   },
 };
