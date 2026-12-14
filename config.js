@@ -81,4 +81,14 @@ module.exports = {
     // ID channel tempat /peringatan boleh dipakai. Kosongkan ("") supaya bisa di semua channel.
     channelId: "1463871740751904922",
   },
+
+  // ===========================
+  // BLACKLIST (/blacklist)
+  // ===========================
+  blacklist: {
+    // Role yang otomatis dipasang ke setiap ID yang ada di blacklist
+    roleId: "1523059666945445888",
+    // Seberapa sering bot memeriksa member blacklist yang masuk lagi (detik)
+    checkSeconds: 60,
+  },
 };
