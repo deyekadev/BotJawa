@@ -20,6 +20,7 @@ const {
 } = require("../utils/music-player");
 const { searchTracks, idOf, trackTitle } = require("../utils/music-library");
 const { requestTrack, moveBot, EPHEMERAL } = require("../utils/music-actions");
+const { isAdmin } = require("../utils/admin");
 
 const AUTOCOMPLETE_COMMANDS = ["putar", "hapus-lagu"];
 const CONTROLS = [IDS.pause, IDS.skip, IDS.loop, IDS.shuffle, IDS.autoplay, IDS.stop];
@@ -30,8 +31,15 @@ module.exports = {
   name: "interactionCreate",
   async execute(interaction) {
     try {
-      if (interaction.isAutocomplete() && AUTOCOMPLETE_COMMANDS.includes(interaction.commandName)) return autocomplete(interaction);
-      if (!interaction.inGuild()) return;
+      if (interaction.isAutocomplete() && AUTOCOMPLETE_COMMANDS.includes(interaction.commandName)) {
+        return isAdmin(interaction) ? autocomplete(interaction) : interaction.respond([]);
+      }
+      if (!interaction.inGuild() || !isMusicInteraction(interaction)) return;
+
+      // Panel musik khusus admin
+      if (!isAdmin(interaction)) {
+        return interaction.reply({ content: "⛔ Panel musik hanya bisa dipakai admin.", flags: EPHEMERAL });
+      }
 
       if (interaction.isStringSelectMenu() && interaction.customId === IDS.select) return pickFromPanel(interaction);
       if (interaction.isStringSelectMenu() && interaction.customId.startsWith(IDS.pickPrefix)) return pickFromSearch(interaction);
@@ -48,6 +56,15 @@ module.exports = {
     }
   },
 };
+
+// Apakah interaksi ini milik panel musik (menu, tombol, kotak pencarian)?
+function isMusicInteraction(i) {
+  const id = i.customId || "";
+  if (i.isStringSelectMenu()) return id === IDS.select || id.startsWith(IDS.pickPrefix);
+  if (i.isButton()) return id.startsWith(IDS.pagePrefix) || [IDS.move, IDS.search, ...CONTROLS].includes(id);
+  if (i.isModalSubmit()) return id === IDS.modal;
+  return false;
+}
 
 // Saran lagu saat mengetik /putar
 async function autocomplete(interaction) {

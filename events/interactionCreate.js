@@ -1,4 +1,5 @@
 const { MessageFlags } = require("discord.js");
+const { requireAdmin } = require("../utils/admin");
 
 module.exports = {
     name: 'interactionCreate',
@@ -9,6 +10,8 @@ module.exports = {
         if (!command) return;
 
         try {
+            // Semua command khusus admin. Member biasa mendapat balasan penolakan (hanya terlihat olehnya).
+            if (!(await requireAdmin(interaction))) return;
             await command.execute(interaction);
         } catch (error) {
             console.error(error);
