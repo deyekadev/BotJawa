@@ -112,5 +112,14 @@ module.exports = {
     buttonLabel: "Verifikasi",
     // Gambar banner di atas panel (opsional, isi link gambar)
     bannerUrl: "",
+
+    // Pengingat harian: bot men-tag role New Mem di channel panel verifikasi sekali sehari,
+    // dan pengingat hari sebelumnya dihapus. Isi reminderHour dengan null untuk mematikan.
+    reminderHour: 19, // jam WIB (0-23)
+    reminderText:
+      "📢 {role}\n" +
+      "**Belum verifikasi?** Tekan tombol ✅ **Verifikasi** di panel atas supaya bisa melihat semua channel server. Cukup sekali tekan! 🙏\n\n" +
+      "**Sudah bisa lihat semua channel tapi channel ini masih muncul?** Berarti role New Mem kamu belum terlepas. " +
+      "Tekan tombol ✅ **Verifikasi** sekali lagi, nanti channel ini otomatis hilang dari daftarmu. 👍",
   },
 };
