@@ -1,5 +1,6 @@
 const {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
@@ -15,7 +16,9 @@ const {
 } = require("discord.js");
 const { AudioPlayerStatus } = require("@discordjs/voice");
 const config = require("../config");
+const path = require("path");
 const { listAllTracks, idOf, trackTitle, MAX_TRACKS } = require("./music-library");
+const { peekMeta, formatDuration } = require("./music-meta");
 
 const IDS = {
   select: "music:select",
@@ -34,15 +37,16 @@ const IDS = {
 };
 
 const COLORS = { playing: 0x1db954, paused: 0xf5a623, idle: 0x5865f2 };
-const BARS = "▂▄▆█▆▄▂▄▆█▆▄▂▄▆█▆▄▂";
 const short = (text, max) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
 
-// Halaman yang sedang tampil di sebuah pesan panel (dibaca dari tombol penanda).
-// Menelusuri seluruh komponen bersarang (container > baris > tombol).
+// Halaman yang sedang tampil di sebuah pesan panel, dibaca dari tombol ◀ (yang menunjuk halaman sebelumnya).
+// Menelusuri seluruh komponen bersarang.
 function pageOf(message) {
   const walk = (list) => {
     for (const c of list || []) {
-      if (c.customId?.startsWith(IDS.pageInfoPrefix)) return parseInt(c.customId.slice(IDS.pageInfoPrefix.length), 10) || 0;
+      const id = c.customId || "";
+      if (id.startsWith(IDS.pageInfoPrefix)) return parseInt(id.slice(IDS.pageInfoPrefix.length), 10) || 0;
+      if (id.startsWith(IDS.pagePrefix) && c.emoji?.name === "◀️") return (parseInt(id.slice(IDS.pagePrefix.length), 10) || 0) + 1;
       const inner = walk(c.components);
       if (inner !== null) return inner;
     }
@@ -54,117 +58,109 @@ function pageOf(message) {
 const text = (content) => new TextDisplayBuilder().setContent(content);
 const divider = () => new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);
 
-// Satu blok teks untuk satu bot yang aktif. `detail` = jumlah lagu antrean yang ditampilkan.
-function describeState(st, detail) {
-  const paused = st.player?.state?.status === AudioPlayerStatus.Paused;
-  const lines = [`### 🎧 <#${st.channelId}> • ${st.worker?.name || "Bot"}`];
+const MAX_CARDS = 3; // kartu "Sedang Diputar" yang ditampilkan penuh (batas komponen Discord)
+const isPaused = (st) => st.player?.state?.status === AudioPlayerStatus.Paused;
 
-  if (st.current) {
-    lines.push(
-      `${paused ? "⏸️" : "▶️"} **${short(trackTitle(st.current.name), 70)}**`,
-      paused ? "`▁▁▁▁▁▁▁▁▁▁▁▁▁▁`" : `\`${BARS}\``,
-      `${st.current.by ? `👤 <@${st.current.by}>` : "📻 Autoplay"}  •  🕒 <t:${Math.floor(st.current.startedAt / 1000)}:R>` +
-        (st.loop ? "  •  🔁 Ulang aktif" : "") +
-        (st.autoplay ? "  •  📻 Autoplay aktif" : "")
-    );
-  } else {
-    lines.push("⏳ Menunggu lagu berikutnya");
+// Kartu "Sedang Diputar" untuk satu bot. `files` diisi gambar cover yang perlu diunggah bersama pesan.
+function nowPlayingCard(st, index, files, fallbackImage) {
+  const paused = isPaused(st);
+  const meta = peekMeta(st.current.name) || {};
+  const title = short(meta.title || trackTitle(st.current.name), 80);
+  const duration = formatDuration(meta.duration);
+  const botName = st.worker?.name || "Bot";
+
+  const info = [
+    `### ${paused ? "⏸️ Dijeda" : "🎵 Sedang Diputar"}`,
+    `**${title}**`,
+    [meta.artist ? `👤 ${short(meta.artist, 40)}` : null, duration ? `⏱️ \`${duration}\`` : null].filter(Boolean).join("  •  "),
+    `🙋 ${st.current.by ? `Diminta oleh <@${st.current.by}>` : "Dipilih 📻 Autoplay"}`,
+    `🎧 <#${st.channelId}> • ${botName}`,
+  ].filter(Boolean);
+
+  // Gambar kanan: cover lagu kalau ada, kalau tidak foto bot
+  let image = st.worker?.client?.user?.displayAvatarURL?.() || fallbackImage;
+  if (meta.cover) {
+    const name = `cover${index}${path.extname(meta.cover)}`;
+    files.push(new AttachmentBuilder(meta.cover, { name }));
+    image = `attachment://${name}`;
   }
 
-  if (st.queue.length) {
-    const list = st.queue
-      .slice(0, detail)
-      .map((q, i) => `\`${i + 1}.\` ${short(trackTitle(q.name), 45)} • <@${q.by}>`)
-      .join("\n");
-    const more = st.queue.length > detail ? `\n*…dan ${st.queue.length - detail} lagu lagi*` : "";
-    lines.push(`📜 **Antrean (${st.queue.length})**\n${list}${more}`);
-  } else if (st.current) {
-    lines.push(st.autoplay ? "📜 Antrean kosong • lagu berikutnya dipilih otomatis" : "📜 Antrean kosong");
+  const section = new SectionBuilder().addTextDisplayComponents(text(info.join("\n")));
+  if (image) section.setThumbnailAccessory(new ThumbnailBuilder().setURL(image));
+
+  const next = st.queue[0] ? `  •  ⏭️ Berikutnya: ${short(trackTitle(st.queue[0].name), 30)}` : "";
+  const footer =
+    `-# 🎶 ${st.queue.length} lagu di antrean  •  📻 Autoplay: ${st.autoplay ? "On" : "Off"}  •  🔁 Ulang: ${st.loop ? "On" : "Off"}` + next;
+
+  return new ContainerBuilder()
+    .setAccentColor(paused ? COLORS.paused : COLORS.playing)
+    .addSectionComponents(section)
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(text(footer));
+}
+
+// Kartu saat tidak ada lagu yang diputar.
+function idleCard(avatarURL, total) {
+  const section = new SectionBuilder().addTextDisplayComponents(
+    text(
+      "### 💤 Tidak ada lagu yang diputar\n" +
+        "**Cidro Janji Music**\n" +
+        "1️⃣ Masuk ke voice channel\n" +
+        "2️⃣ Pilih lagu di menu bawah, atau tekan 🔍 **Cari**\n" +
+        "3️⃣ Atur lewat tombol (berlaku untuk bot di voice kamu)"
+    )
+  );
+  if (avatarURL) section.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarURL));
+  const card = new ContainerBuilder().setAccentColor(COLORS.idle);
+  if (config.music.bannerUrl) {
+    card.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(config.music.bannerUrl)));
   }
-  return lines.join("\n");
+  return card
+    .addSectionComponents(section)
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(text(`-# 🎼 ${total} lagu tersedia`));
 }
 
 // Tampilan panel dari semua pemutar aktif di server (array kosong = tidak ada yang diputar).
-// avatarURL = foto bot untuk gambar kecil di pojok kanan atas.
+// avatarURL = foto bot (dipakai kalau lagu tidak punya cover).
 function buildPanel(states, avatarURL, page = 0) {
   // Hanya bot yang sedang memutar lagu yang ditampilkan; bot yang menganggur langsung hilang dari panel
-  states = (states || []).filter((st) => st && st.current);
+  states = (states || [])
+    .filter((st) => st && st.current)
+    .sort((x, y) => String(x.channelId).localeCompare(String(y.channelId)));
   const all = listAllTracks();
   const pages = Math.max(1, Math.ceil(all.length / MAX_TRACKS));
   page = Math.min(Math.max(0, page), pages - 1);
   const start = page * MAX_TRACKS;
   const tracks = all.slice(start, start + MAX_TRACKS);
+  const on = states.length > 0;
 
-  const isPaused = (st) => st.player?.state?.status === AudioPlayerStatus.Paused;
-  const anyPlaying = states.some((st) => st.current && !isPaused(st));
-  const anyActive = states.length > 0;
-  const status = anyActive ? `🎧 ${states.length} bot aktif` : "💤 Santai";
-
-  const container = new ContainerBuilder().setAccentColor(
-    anyPlaying ? COLORS.playing : anyActive ? COLORS.paused : COLORS.idle
-  );
-
-  // Banner (opsional)
-  if (config.music.bannerUrl) {
-    container.addMediaGalleryComponents(
-      new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(config.music.bannerUrl))
-    );
+  // Kartu-kartu
+  const files = [];
+  const components = on
+    ? states.slice(0, MAX_CARDS).map((st, i) => nowPlayingCard(st, i, files, avatarURL))
+    : [idleCard(avatarURL, all.length)];
+  if (states.length > MAX_CARDS) {
+    const rest = states.slice(MAX_CARDS).map((st) => `🎧 <#${st.channelId}>: ${short(trackTitle(st.current.name), 40)}`);
+    components.push(new ContainerBuilder().addTextDisplayComponents(text(`-# Bot lain yang aktif:\n${rest.join("\n")}`)));
   }
 
-  // Kepala: judul + status, foto bot di kanan
-  const header = text(`# 🎵 Cidro Janji Music\n**${status}**`);
-  if (avatarURL) {
-    container.addSectionComponents(
-      new SectionBuilder().addTextDisplayComponents(header).setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarURL))
-    );
-  } else {
-    container.addTextDisplayComponents(header);
-  }
-  container.addSeparatorComponents(divider());
-
-  // Isi: tiap bot yang aktif, atau petunjuk
-  if (anyActive) {
-    const detail = states.length === 1 ? 8 : 3;
-    states
-      .slice()
-      .sort((x, y) => String(x.channelId).localeCompare(String(y.channelId)))
-      .slice(0, 5)
-      .forEach((st, i) => {
-        if (i > 0) container.addSeparatorComponents(divider());
-        container.addTextDisplayComponents(text(describeState(st, detail)));
-      });
-  } else {
-    container.addTextDisplayComponents(
-      text(
-        "**Belum ada lagu yang diputar.**\n" +
-          "1️⃣ Masuk ke voice channel\n" +
-          "2️⃣ Pilih lagu di menu bawah, atau tekan 🔍 Cari lagu\n" +
-          "3️⃣ Atur lewat tombol kontrol (berlaku untuk bot di voice channelmu)"
-      )
-    );
-  }
-  container.addSeparatorComponents(divider());
-
-  // Tombol kontrol: berlaku untuk bot yang ada di voice channel pemakai
-  const on = anyActive;
-  const button = (id, label, emoji, style) =>
-    new ButtonBuilder().setCustomId(id).setLabel(label).setEmoji(emoji).setStyle(style).setDisabled(!on);
-  container.addActionRowComponents(
+  // Tombol kontrol (di luar kartu): berlaku untuk bot yang ada di voice channel pemakai
+  const button = (id, label, emoji, style, disabled = !on) =>
+    new ButtonBuilder().setCustomId(id).setLabel(label).setEmoji(emoji).setStyle(style).setDisabled(disabled);
+  components.push(
     new ActionRowBuilder().addComponents(
-      button(IDS.pause, "Jeda/Lanjut", "⏯️", ButtonStyle.Secondary),
-      button(IDS.skip, "Lewati", "⏭️", ButtonStyle.Primary),
-      button(IDS.stop, "Berhenti", "⏹️", ButtonStyle.Danger)
-    ),
-    new ActionRowBuilder().addComponents(
+      button(IDS.pause, "Jeda", "⏯️", ButtonStyle.Secondary),
+      button(IDS.skip, "Lewati", "⏭️", ButtonStyle.Secondary),
+      button(IDS.stop, "Berhenti", "⏹️", ButtonStyle.Secondary),
       button(IDS.loop, "Ulang", "🔁", ButtonStyle.Secondary),
-      button(IDS.shuffle, "Acak", "🔀", ButtonStyle.Secondary),
-      button(IDS.autoplay, "Autoplay", "📻", ButtonStyle.Success)
+      button(IDS.autoplay, "Autoplay", "📻", ButtonStyle.Secondary)
     )
   );
 
   // Menu pilih lagu (halaman ini)
   if (tracks.length) {
-    container.addActionRowComponents(
+    components.push(
       new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder()
           .setCustomId(IDS.select)
@@ -179,27 +175,27 @@ function buildPanel(states, avatarURL, page = 0) {
           )
       )
     );
-  } else {
-    container.addTextDisplayComponents(text("📂 **Folder musik kosong.** Taruh file audio di folder `music` pada folder bot."));
   }
 
-  // Navigasi halaman + cari
+  // Navigasi halaman + cari + pindah + acak
   const nav = [];
   if (pages > 1) {
     nav.push(
       new ButtonBuilder().setCustomId(IDS.pagePrefix + (page - 1)).setEmoji("◀️").setStyle(ButtonStyle.Secondary).setDisabled(page === 0),
-      new ButtonBuilder().setCustomId(IDS.pageInfoPrefix + page).setLabel(`${page + 1}/${pages}`).setStyle(ButtonStyle.Secondary).setDisabled(true),
       new ButtonBuilder().setCustomId(IDS.pagePrefix + (page + 1)).setEmoji("▶️").setStyle(ButtonStyle.Secondary).setDisabled(page >= pages - 1)
     );
   }
-  nav.push(new ButtonBuilder().setCustomId(IDS.move).setLabel("Pindah").setEmoji("📍").setStyle(ButtonStyle.Secondary).setDisabled(!on));
-  nav.push(new ButtonBuilder().setCustomId(IDS.search).setLabel("Cari lagu").setEmoji("🔍").setStyle(ButtonStyle.Secondary).setDisabled(!all.length));
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(nav));
-
-  container.addTextDisplayComponents(text(`-# 🎼 ${all.length} lagu • Halaman ${page + 1}/${pages}`));
+  nav.push(
+    button(IDS.search, "Cari", "🔍", ButtonStyle.Primary, !all.length),
+    button(IDS.shuffle, "Acak", "🔀", ButtonStyle.Secondary),
+    button(IDS.move, "Pindah", "📍", ButtonStyle.Secondary)
+  );
+  components.push(new ActionRowBuilder().addComponents(nav));
 
   return {
-    components: [container],
+    components,
+    files,
+    attachments: [], // ganti cover lama dengan yang baru setiap panel diperbarui
     flags: MessageFlags.IsComponentsV2,
     allowedMentions: { parse: [] }, // mention di panel tidak membunyikan notifikasi
   };

@@ -11,6 +11,7 @@ const config = require("../config");
 const { trackPath, listAllTracks } = require("./music-library");
 const { buildPanel, pageOf } = require("./music-panel");
 const { getWorkers } = require("./music-workers");
+const { loadMeta, peekMeta } = require("./music-meta");
 
 // Satu pemutar per (server, bot). Kunci: "idServer:idBot".
 // st = { key, guildId, worker, channelId, connection, player, queue, current, loop, skipped, idleTimer, emptyTimer }
@@ -67,6 +68,16 @@ function destroy(st) {
   refreshPanel(st.guildId);
 }
 
+// Baca info lagu (cover, durasi, artis) di belakang layar, lalu perbarui panel kalau sudah siap.
+function withMeta(st, name) {
+  if (peekMeta(name)) return;
+  loadMeta(name)
+    .then(() => {
+      if (st.current?.name === name) refreshPanel(st.guildId);
+    })
+    .catch(() => {});
+}
+
 // Catat lagu yang baru diputar supaya autoplay tidak cepat mengulangnya.
 function remember(st, name) {
   st.recent.push(name);
@@ -107,6 +118,7 @@ function playNext(st) {
     if (!file) continue; // file sudah dihapus: lewati
     st.current = { ...item, startedAt: Date.now() };
     remember(st, item.name);
+    withMeta(st, item.name);
     st.player.play(createAudioResource(file));
     refreshPanel(st.guildId);
     return;
@@ -116,6 +128,7 @@ function playNext(st) {
   const auto = st.autoplay && pickAutoplay(st);
   if (auto) {
     st.current = { name: auto, by: null, startedAt: Date.now() };
+    withMeta(st, auto);
     st.player.play(createAudioResource(trackPath(auto)));
     refreshPanel(st.guildId);
     return;
