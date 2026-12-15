@@ -32,14 +32,12 @@ module.exports = {
   async execute(interaction) {
     try {
       if (interaction.isAutocomplete() && AUTOCOMPLETE_COMMANDS.includes(interaction.commandName)) {
-        return isAdmin(interaction) ? autocomplete(interaction) : interaction.respond([]);
+        // Saran judul /putar untuk semua member; /hapus-lagu hanya untuk admin
+        const allowed = interaction.commandName === "putar" || isAdmin(interaction);
+        return allowed ? autocomplete(interaction) : interaction.respond([]);
       }
       if (!interaction.inGuild() || !isMusicInteraction(interaction)) return;
-
-      // Panel musik khusus admin
-      if (!isAdmin(interaction)) {
-        return interaction.reply({ content: "⛔ Panel musik hanya bisa dipakai admin.", flags: EPHEMERAL });
-      }
+      // Panel musik boleh dipakai semua member (yang khusus admin: /musik, /unggah, /hapus-lagu)
 
       if (interaction.isStringSelectMenu() && interaction.customId === IDS.select) return pickFromPanel(interaction);
       if (interaction.isStringSelectMenu() && interaction.customId.startsWith(IDS.pickPrefix)) return pickFromSearch(interaction);

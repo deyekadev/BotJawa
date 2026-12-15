@@ -1,6 +1,9 @@
 const { MessageFlags } = require("discord.js");
 const { requireAdmin } = require("../utils/admin");
 
+// Command yang boleh dipakai semua member. Selain ini khusus admin.
+const PUBLIC_COMMANDS = ["putar"];
+
 module.exports = {
     name: 'interactionCreate',
     async execute(interaction, client) {
@@ -10,8 +13,8 @@ module.exports = {
         if (!command) return;
 
         try {
-            // Semua command khusus admin. Member biasa mendapat balasan penolakan (hanya terlihat olehnya).
-            if (!(await requireAdmin(interaction))) return;
+            // Command khusus admin (kecuali yang ada di PUBLIC_COMMANDS). Member biasa mendapat balasan penolakan.
+            if (!PUBLIC_COMMANDS.includes(interaction.commandName) && !(await requireAdmin(interaction))) return;
             await command.execute(interaction);
         } catch (error) {
             console.error(error);
