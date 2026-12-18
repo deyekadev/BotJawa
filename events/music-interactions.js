@@ -5,7 +5,7 @@ const {
   TextInputBuilder,
   TextInputStyle,
 } = require("discord.js");
-const { IDS, buildPanel } = require("../utils/music-panel");
+const { IDS, buildPanel, buildBrowser } = require("../utils/music-panel");
 const {
   getStates,
   getStateForChannel,
@@ -44,6 +44,8 @@ module.exports = {
       if (interaction.isButton() && interaction.customId.startsWith(IDS.pagePrefix)) return changePage(interaction);
       if (interaction.isButton() && interaction.customId === IDS.move) return moveHere(interaction);
       if (interaction.isButton() && interaction.customId === IDS.search) return openSearch(interaction);
+      if (interaction.isButton() && interaction.customId === IDS.browse) return openBrowser(interaction);
+      if (interaction.isButton() && interaction.customId.startsWith(IDS.browsePagePrefix)) return browsePage(interaction);
       if (interaction.isModalSubmit() && interaction.customId === IDS.modal) return showResults(interaction);
       if (interaction.isButton() && CONTROLS.includes(interaction.customId)) return control(interaction);
     } catch (error) {
@@ -59,7 +61,7 @@ module.exports = {
 function isMusicInteraction(i) {
   const id = i.customId || "";
   if (i.isStringSelectMenu()) return id === IDS.select || id.startsWith(IDS.pickPrefix);
-  if (i.isButton()) return id.startsWith(IDS.pagePrefix) || [IDS.move, IDS.search, ...CONTROLS].includes(id);
+  if (i.isButton()) return id.startsWith(IDS.pagePrefix) || id.startsWith(IDS.browsePagePrefix) || [IDS.move, IDS.search, IDS.browse, ...CONTROLS].includes(id);
   if (i.isModalSubmit()) return id === IDS.modal;
   return false;
 }
@@ -112,6 +114,17 @@ async function moveHere(interaction) {
   setPanel(interaction.guildId, interaction.message, avatarOf(interaction));
   const result = await moveBot(interaction, active[0], voiceChannel);
   if (!result.ok) await interaction.followUp({ content: result.message, flags: EPHEMERAL });
+}
+
+// Tombol 🎵 Daftar Lagu: tampilkan daftar lagu yang hanya terlihat oleh penekan
+async function openBrowser(interaction) {
+  await interaction.reply({ ...buildBrowser(0, interaction.message?.id || "0"), flags: EPHEMERAL });
+}
+
+// Tombol ◀ ▶ di daftar lagu
+async function browsePage(interaction) {
+  const [panelId, page] = interaction.customId.slice(IDS.browsePagePrefix.length).split(":");
+  await interaction.update(buildBrowser(parseInt(page, 10) || 0, panelId));
 }
 
 // Tombol 🔍 Cari: tampilkan kotak isian

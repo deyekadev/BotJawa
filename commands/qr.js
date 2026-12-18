@@ -26,7 +26,7 @@ module.exports = {
     await interaction.followUp(`
 # 🎟️ PEMBELIAN CUSTOM TITLE
 
-Setelah melakukan transfer sejumlah **Rp 500.000**, kirimkan format berikut:
+Setelah melakukan transfer sejumlah **Rp 400.000**, kirimkan format berikut:
 Username Roblox:
 Nama Pengirim:
 Bukti Transfer: (foto/screenshot)

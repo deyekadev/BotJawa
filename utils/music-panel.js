@@ -30,6 +30,8 @@ const IDS = {
   stop: "music:stop",
   search: "music:search",
   move: "music:move",
+  browse: "music:browse", // buka daftar lagu (hanya terlihat oleh penekan)
+  browsePagePrefix: "music:bpage:", // diikuti "<idPanel>:<halaman>"
   modal: "music:modal",
   pickPrefix: "music:pick:", // diikuti ID pesan panel
   pagePrefix: "music:page:", // diikuti nomor halaman tujuan
@@ -121,6 +123,41 @@ function idleCard(avatarURL, total) {
     .addTextDisplayComponents(text(`-# 🎼 ${total} lagu tersedia`));
 }
 
+// Isi daftar lagu (pesan yang hanya terlihat oleh penekan tombol 🎵 Daftar Lagu).
+function buildBrowser(page, panelId) {
+  const all = listAllTracks();
+  const pages = Math.max(1, Math.ceil(all.length / MAX_TRACKS));
+  page = Math.min(Math.max(0, page), pages - 1);
+  const start = page * MAX_TRACKS;
+  const tracks = all.slice(start, start + MAX_TRACKS);
+  if (!tracks.length) return { content: "📂 Belum ada lagu.", components: [] };
+
+  const components = [
+    new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId(IDS.pickPrefix + panelId)
+        .setPlaceholder(`🎵 Pilih lagu (halaman ${page + 1}/${pages})`)
+        .addOptions(
+          tracks.map((f, i) => ({
+            label: short(`${start + i + 1}. ${trackTitle(f)}`, 100),
+            value: idOf(f),
+            emoji: "🎵",
+          }))
+        )
+    ),
+  ];
+  if (pages > 1) {
+    const go = (target, emoji) =>
+      new ButtonBuilder()
+        .setCustomId(`${IDS.browsePagePrefix}${panelId}:${target}`)
+        .setEmoji(emoji)
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(target < 0 || target >= pages);
+    components.push(new ActionRowBuilder().addComponents(go(page - 1, "◀️"), go(page + 1, "▶️")));
+  }
+  return { content: `🎼 **Daftar lagu** • halaman ${page + 1}/${pages} • ${all.length} lagu`, components };
+}
+
 // Tampilan panel dari semua pemutar aktif di server (array kosong = tidak ada yang diputar).
 // avatarURL = foto bot (dipakai kalau lagu tidak punya cover).
 function buildPanel(states, avatarURL, page = 0) {
@@ -177,7 +214,7 @@ function buildPanel(states, avatarURL, page = 0) {
     );
   }
 
-  // Navigasi halaman + cari + pindah + acak
+  // Navigasi halaman + cari + acak + pindah
   const nav = [];
   if (pages > 1) {
     nav.push(
@@ -201,4 +238,4 @@ function buildPanel(states, avatarURL, page = 0) {
   };
 }
 
-module.exports = { buildPanel, pageOf, IDS };
+module.exports = { buildPanel, buildBrowser, pageOf, IDS };
