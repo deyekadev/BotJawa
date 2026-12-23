@@ -47,4 +47,8 @@ for (const file of eventFiles) {
   }
 }
 
-client.login(process.env.TOKEN);
+// Kalau login gagal (misalnya koneksi ke Discord sedang timeout), matikan proses supaya pm2 menyalakan ulang.
+client.login(process.env.TOKEN).catch((error) => {
+  console.error("❌ Gagal login ke Discord:", error.message);
+  process.exit(1);
+});
