@@ -1,4 +1,5 @@
 const config = require("../config");
+const { isBlacklistedMember } = require("./blacklist-check");
 
 // True kalau member punya role Sobat Cidro DAN New Mem sekaligus.
 function needsCleanup(member) {
@@ -13,6 +14,7 @@ function needsMigration(member) {
   const { newMember, sobatCidro, newMemberMigrateBefore } = config.roles;
   const roles = member?.roles?.cache;
   if (!roles || !newMemberMigrateBefore) return false;
+  if (isBlacklistedMember(member)) return false; // member blacklist tidak ikut dipindah ke Sobat Cidro
   const cutoff = Date.parse(newMemberMigrateBefore);
   if (!member.joinedTimestamp || Number.isNaN(cutoff) || member.joinedTimestamp >= cutoff) return false;
   return roles.has(newMember) && !roles.has(sobatCidro);

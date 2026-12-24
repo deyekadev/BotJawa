@@ -1,5 +1,6 @@
 const config = require("../config");
-const { isBlacklisted, listBlacklist } = require("./blacklist-store");
+const { listBlacklist } = require("./blacklist-store");
+const { isBlacklistedMember, stripSobat } = require("./blacklist-check");
 
 const roleId = () => config.blacklist?.roleId;
 
@@ -30,14 +31,18 @@ async function removeRole(guild, userId) {
 async function sweep(guild) {
   for (const { id } of listBlacklist()) {
     const member = await guild.members.fetch({ user: id, force: true }).catch(() => null);
-    if (member && !member.roles.cache.has(roleId())) await applyRole(guild, id);
+    if (!member) continue;
+    if (!member.roles.cache.has(roleId())) await applyRole(guild, id);
+    await stripSobat(member).catch((e) => console.error(`Blacklist: gagal melepas Sobat Cidro dari ${id}:`, e.message));
   }
 }
 
-// Dipanggil saat ada aktivitas member (kirim pesan, masuk voice): pasang role kalau dia di blacklist.
+// Dipanggil saat ada aktivitas member (kirim pesan, masuk voice): kalau dia di blacklist,
+// pasang role blacklist dan lepas Sobat Cidro.
 async function checkMember(member) {
-  if (!member || !roleId() || !isBlacklisted(member.id)) return;
+  if (!member || !roleId() || !isBlacklistedMember(member)) return;
   if (!member.roles.cache.has(roleId())) await applyRole(member.guild, member.id);
+  await stripSobat(member).catch((e) => console.error(`Blacklist: gagal melepas Sobat Cidro dari ${member.id}:`, e.message));
 }
 
 module.exports = { applyRole, removeRole, sweep, checkMember };

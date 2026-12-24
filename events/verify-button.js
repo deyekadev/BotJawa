@@ -1,7 +1,7 @@
 const { MessageFlags } = require("discord.js");
 const config = require("../config");
 const { VERIFY_BUTTON_ID } = require("../utils/verify-panel");
-const { isBlacklisted } = require("../utils/blacklist-store");
+const { isBlacklistedMember, stripSobat } = require("../utils/blacklist-check");
 
 // Tombol "Verifikasi": beri Sobat Cidro, lepas New Mem. Boleh diklik semua member (bukan khusus admin).
 module.exports = {
@@ -13,7 +13,11 @@ module.exports = {
 
     try {
       const member = await interaction.guild.members.fetch(interaction.user.id);
-      if (isBlacklisted(member.id)) return reply("⛔ Akunmu ada di blacklist, tidak bisa verifikasi. Hubungi admin.");
+      // Member blacklist (lewat daftar /blacklist atau punya role blacklist) tidak boleh verifikasi
+      if (isBlacklistedMember(member)) {
+        await stripSobat(member).catch(() => {});
+        return reply("⛔ Akunmu ada di blacklist, tidak bisa verifikasi. Hubungi admin.");
+      }
       if (member.roles.cache.has(sobatCidro)) {
         if (member.roles.cache.has(newMember)) await member.roles.remove(newMember, "Verifikasi (role dobel)").catch(() => {});
         return reply("Kamu sudah terverifikasi. 👍");
